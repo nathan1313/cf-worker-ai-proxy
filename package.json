@@ -1,0 +1,23 @@
+{
+  "name": "cf-worker-ai-proxy",
+  "version": "1.0.0",
+  "description": "Hardened Cloudflare Worker LLM proxy with JWKS JWT authentication, Durable Object per-user rate limiting, streaming payload guards, recursive PII redaction, and multi-vendor failover.",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "jose": "^5.9.6"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250408.0",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.2",
+    "wrangler": "^4.14.0"
+  }
+}

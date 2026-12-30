@@ -1,0 +1,74 @@
+# Cloudflare Worker LLM Proxy
+#
+# Request pipeline:
+#   Client -> Upstream API / BFF -> this Worker -> Primary LLM Vendor (with multi-vendor failover)
+#
+# Required secrets (set via `wrangler secret put`, never commit real values):
+#   OPENROUTER_API_KEY   Primary vendor API key (recommended: attach a monthly spend cap)
+#   JWKS_URL             OIDC / Auth JWKS endpoint, e.g. https://your-project.supabase.co/auth/v1/.well-known/jwks.json
+#   INTERNAL_SECRET      Shared secret checked via constant-time compare on X-Internal-Secret (fails closed if unset)
+#
+# Optional failover secrets:
+#   FALLBACK_API_KEY     Secondary OpenAI-compatible provider key (OpenAI, Groq, Together, etc.)
+#   FALLBACK_BASE_URL    Secondary chat completions URL (default: https://api.openai.com/v1/chat/completions)
+#
+# Optional vars (configure under [vars] or via dashboard):
+#   JWT_ISSUER           Expected JWT `iss` claim (auto-inferred for standard /auth/v1 JWKS URLs if omitted)
+#   JWT_AUDIENCE         Expected JWT `aud` claim (e.g. "authenticated")
+#   TEXT_MODELS          Comma-separated primary + fallback models for text tasks (max 3)
+#   VISION_MODELS        Comma-separated primary + fallback models for image extraction tasks (max 3)
+#   FALLBACK_TEXT_MODEL  Model ID for the secondary vendor on text tasks (default: gpt-4o-mini)
+#   FALLBACK_VISION_MODEL Model ID for the secondary vendor on vision tasks (default: gpt-4o-mini)
+#   RATE_LIMIT_PER_MIN   Per-user requests per 60s window (default: 10)
+#   RATE_LIMIT_PER_DAY   Per-user requests per 24h window (default: 100)
+#   APP_REFERER          Optional HTTP-Referer sent to OpenRouter
+#   APP_TITLE            Optional X-Title sent to OpenRouter (default: cf-worker-ai-proxy)
+
+name = "cf-worker-ai-proxy"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Uncomment to attach a custom domain route once your Cloudflare zone is configured:
+# routes = [{ pattern = "api.example.com/ai/*", zone_name = "example.com" }]
+workers_dev = true
+preview_urls = false
+
+[vars]
+RATE_LIMIT_PER_MIN = "10"
+RATE_LIMIT_PER_DAY = "100"
+APP_TITLE = "cf-worker-ai-proxy"
+
+[observability]
+enabled = true
+
+[[durable_objects.bindings]]
+name = "RATE_LIMITER"
+class_name = "UserRateLimiter"
+
+# SQLite-backed Durable Objects work on both the Free and Paid Cloudflare Workers plans.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["UserRateLimiter"]
+
+# ---- Optional dev environment: `wrangler deploy --env dev` ----------------------------------------
+[env.dev]
+name = "cf-worker-ai-proxy-dev"
+workers_dev = true
+preview_urls = false
+
+[env.dev.vars]
+RATE_LIMIT_PER_MIN = "20"
+RATE_LIMIT_PER_DAY = "250"
+APP_TITLE = "cf-worker-ai-proxy-dev"
+
+[env.dev.observability]
+enabled = true
+
+[[env.dev.durable_objects.bindings]]
+name = "RATE_LIMITER"
+class_name = "UserRateLimiter"
+
+[[env.dev.migrations]]
+tag = "v1"
+new_sqlite_classes = ["UserRateLimiter"]
