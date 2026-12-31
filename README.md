@@ -16,29 +16,17 @@ Calling LLM APIs directly from mobile or browser clients leaks keys and invites 
 
 ## Architecture
 
-```
-Client / BFF
-   │
-   ▼
-┌────────────────────────────────────────────────────────────────────────────┐
-│                         cf-worker-ai-proxy (Edge)                          │
-│                                                                            │
-│  [1] X-Internal-Secret   Constant-time compare (fails closed if unset)     │
-│           │                                                                │
-│  [2] JWKS JWT Auth       RS256/ES256 verification via cached remote JWKS   │
-│           │                                                                │
-│  [3] Rate Limiter (DO)   One SQLite Durable Object per `user.sub`          │
-│           │              (per-minute + per-day fixed windows -> 429)       │
-│  [4] Payload Guard       Streaming byte cap + per-task schema validation   │
-│           │                                                                │
-│  [5] PII Redactor        Allow-list + recursive key strip + inline scrub   │
-│           │                                                                │
-│  [6] Multi-Vendor LLM    OpenRouter (multi-model) ──failover──▶ Fallback   │
-│      Failover                                                  Provider    │
-└────────────────────────────────────────────────────────────────────────────┘
-   │
-   ▼
-Standardized OpenAI-compatible JSON envelope (`choices`, `usage`, `model_used`)
+```mermaid
+flowchart LR
+    CLIENT["Client / BFF"] --> SEC["1. X-Internal-Secret (Constant-Time Gate)"]
+    SEC --> JWT["2. Remote JWKS JWT Auth (RS256 / ES256)"]
+    JWT --> RL["3. Per-User SQLite Durable Object Rate Limiter"]
+    RL --> CAP["4. Streaming Byte-Cap & Schema Guard"]
+    CAP --> PII["5. Fail-Closed PII Redactor"]
+    PII --> PRIM["6. Primary Vendor (OpenRouter Multi-Model)"]
+    PRIM -->|"429 / 5xx Failover"| FALL["Fallback OpenAI-Compatible Provider"]
+    PRIM --> RESP["Standardized JSON Envelope"]
+    FALL --> RESP
 ```
 
 ## API Endpoints
